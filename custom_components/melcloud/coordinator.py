@@ -1,13 +1,11 @@
 """DataUpdateCoordinator for the MELCloud integration."""
+# Modified by OMendozaG for pending controls and external change detection.
 
-from datetime import timedelta
 import logging
+from datetime import timedelta
 from typing import Any, override
 
 from aiohttp import ClientConnectionError, ClientResponseError
-from pymelcloud import Device
-from pymelcloud.atw_device import Zone
-
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
@@ -15,8 +13,11 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from pymelcloud import Device
+from pymelcloud.atw_device import Zone
 
 from .const import DOMAIN
+from .controls import Controls
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -66,6 +67,9 @@ class MelCloudDeviceUpdateCoordinator(DataUpdateCoordinator[None]):
                 immediate=False,
             ),
         )
+
+        self.controls = Controls(self)
+        config_entry.async_on_unload(self.controls.close)
 
     @property
     def extra_attributes(self) -> dict[str, Any]:
@@ -124,7 +128,8 @@ class MelCloudDeviceUpdateCoordinator(DataUpdateCoordinator[None]):
     async def _async_update_data(self) -> None:
         """Fetch data for this specific device from MELCloud."""
         try:
-            await self.device.update()
+            async with self.controls.lock:
+                await self.controls.refresh()
             # Success - reset failure counter and restore normal interval
             if self._consecutive_failures > 0:
                 _LOGGER.info(
@@ -148,7 +153,7 @@ class MelCloudDeviceUpdateCoordinator(DataUpdateCoordinator[None]):
                 ) from ex
             # Other HTTP errors - use retry logic
             self._handle_failure(f"Error updating {self.device.name}: {ex}", ex)
-        except ClientConnectionError as ex:
+        except (ClientConnectionError, TimeoutError) as ex:
             self._handle_failure(f"Connection failed for {self.device.name}: {ex}", ex)
 
     def _handle_failure(self, message: str, exception: Exception | None = None) -> None:
@@ -159,6 +164,9 @@ class MelCloudDeviceUpdateCoordinator(DataUpdateCoordinator[None]):
         update interval is shortened to RETRY_INTERVAL_SECONDS for faster recovery.
         After the threshold is reached, entities are marked unavailable.
         """
+        if not self.device._state:
+            self.device_available = False
+            raise UpdateFailed(message) from exception
         self._consecutive_failures += 1
 
         if self._consecutive_failures < MAX_CONSECUTIVE_FAILURES:
@@ -178,12 +186,5 @@ class MelCloudDeviceUpdateCoordinator(DataUpdateCoordinator[None]):
             raise UpdateFailed(message) from exception
 
     async def async_set(self, properties: dict[str, Any]) -> None:
-        """Write state changes to the MELCloud API."""
-        try:
-            await self.device.set(properties)
-            self.device_available = True
-        except ClientConnectionError:
-            _LOGGER.warning("Connection failed for %s", self.device.name)
-            self.device_available = False
-
-        await self.async_request_refresh()
+        """Publish the request immediately and await its batched submission."""
+        await self.controls.set(properties)

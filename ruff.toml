@@ -1,0 +1,2 @@
+[lint]
+ignore = ["I001"]  # Keep upstream import groups when applying path-only updates.

@@ -2,26 +2,26 @@
   "config": {
     "abort": {
       "already_configured": "MELCloud integration already configured for this email. Access token has been refreshed.",
-      "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]",
-      "invalid_auth": "[%key:common::config_flow::error::invalid_auth%]"
+      "cannot_connect": "Failed to connect",
+      "invalid_auth": "Invalid authentication"
     },
     "error": {
-      "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]",
-      "invalid_auth": "[%key:common::config_flow::error::invalid_auth%]",
-      "unknown": "[%key:common::config_flow::error::unknown%]"
+      "cannot_connect": "Failed to connect",
+      "invalid_auth": "Invalid authentication",
+      "unknown": "Unexpected error"
     },
     "step": {
       "reauth_confirm": {
         "data": {
-          "password": "[%key:common::config_flow::data::password%]",
-          "username": "[%key:common::config_flow::data::email%]"
+          "password": "Password",
+          "username": "Email"
         },
         "description": "The MELCloud integration needs to re-authenticate your connection details",
-        "title": "[%key:common::config_flow::title::reauth%]"
+        "title": "Authentication expired for {name}"
       },
       "reconfigure": {
         "data": {
-          "password": "[%key:common::config_flow::data::password%]"
+          "password": "Password"
         },
         "data_description": {
           "password": "Enter the (new) password for MELCloud."
@@ -31,8 +31,8 @@
       },
       "user": {
         "data": {
-          "password": "[%key:common::config_flow::data::password%]",
-          "username": "[%key:common::config_flow::data::email%]"
+          "password": "Password",
+          "username": "Email"
         },
         "description": "Connect using your MELCloud account.",
         "title": "Connect to MELCloud"
@@ -132,6 +132,9 @@
       },
       "tank_temperature": {
         "name": "Tank temperature"
+      },
+      "last_manual_change": {
+        "name": "Manually operated"
       }
     }
   },

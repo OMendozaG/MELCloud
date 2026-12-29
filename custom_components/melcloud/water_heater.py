@@ -1,13 +1,7 @@
 """Platform for water_heater integration."""
+# Modified by OMendozaG for pending controls and external change detection.
 
 from typing import Any, override
-
-from pymelcloud import DEVICE_TYPE_ATW, AtwDevice
-from pymelcloud.atw_device import (
-    PROPERTY_OPERATION_MODE,
-    PROPERTY_TARGET_TANK_TEMPERATURE,
-)
-from pymelcloud.device import PROPERTY_POWER
 
 from homeassistant.components.water_heater import (
     DEFAULT_MAX_TEMP,
@@ -18,10 +12,17 @@ from homeassistant.components.water_heater import (
 from homeassistant.const import UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from pymelcloud import DEVICE_TYPE_ATW, AtwDevice
+from pymelcloud.atw_device import (
+    PROPERTY_OPERATION_MODE,
+    PROPERTY_TARGET_TANK_TEMPERATURE,
+)
+from pymelcloud.device import PROPERTY_POWER
 
 from .const import ATTR_STATUS
+from .controls import TANK
 from .coordinator import MelCloudConfigEntry, MelCloudDeviceUpdateCoordinator
-from .entity import MelCloudEntity
+from .entity import MelCloudControlEntity
 
 
 async def async_setup_entry(
@@ -39,7 +40,7 @@ async def async_setup_entry(
     )
 
 
-class AtwWaterHeater(MelCloudEntity, WaterHeaterEntity):
+class AtwWaterHeater(MelCloudControlEntity, WaterHeaterEntity):
     """Air-to-Water water heater."""
 
     _attr_supported_features = (
@@ -56,8 +57,8 @@ class AtwWaterHeater(MelCloudEntity, WaterHeaterEntity):
     ) -> None:
         """Initialize water heater device."""
         super().__init__(coordinator)
-        self._device = device
-        self._attr_unique_id = coordinator.device.serial
+        self._control_fields = TANK
+        self._attr_unique_id = device.serial
         self._attr_device_info = coordinator.device_info
 
     @override
@@ -74,7 +75,7 @@ class AtwWaterHeater(MelCloudEntity, WaterHeaterEntity):
     @override
     def extra_state_attributes(self) -> dict[str, Any] | None:
         """Return the optional state attributes with device specific additions."""
-        return {ATTR_STATUS: self._device.status}
+        return {**super().extra_state_attributes, ATTR_STATUS: self._device.status}
 
     @property
     @override

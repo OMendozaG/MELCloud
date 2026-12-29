@@ -1,21 +1,23 @@
 """The MELCloud Climate integration."""
+# Modified by OMendozaG for pending controls and external change detection.
 
 import asyncio
 from datetime import timedelta
 from http import HTTPStatus
 
 from aiohttp import ClientConnectionError, ClientResponseError
-from pymelcloud import get_devices
-
 from homeassistant.const import CONF_TOKEN, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
-from homeassistant.helpers import config_validation as cv, device_registry as dr
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
+from pymelcloud import get_devices
 
 from .const import DOMAIN
 from .coordinator import MelCloudConfigEntry, MelCloudDeviceUpdateCoordinator
+from .frontend import async_register_card
 from .services import async_setup_services
 
 PLATFORMS = [
@@ -34,6 +36,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the MELCloud integration."""
     async_setup_services(hass)
+    await async_register_card(hass)
     return True
 
 
@@ -45,7 +48,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: MelCloudConfigEntry) -> 
                 token=entry.data[CONF_TOKEN],
                 session=async_get_clientsession(hass),
                 conf_update_interval=timedelta(minutes=30),
-                device_set_debounce=timedelta(seconds=2),
             )
     except ClientResponseError as ex:
         if ex.status in (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN):

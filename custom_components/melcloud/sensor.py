@@ -1,13 +1,13 @@
 """Support for MelCloud device sensors."""
+# Modified by OMendozaG for pending controls and external change detection.
 
-from collections.abc import Callable
 import dataclasses
+from collections.abc import Callable
+from datetime import datetime
 from typing import Any, override
 
-from pymelcloud import DEVICE_TYPE_ATA, DEVICE_TYPE_ATW
-from pymelcloud.atw_device import Zone
-
 from homeassistant.components.sensor import (
+    RestoreSensor,
     SensorDeviceClass,
     SensorEntity,
     SensorEntityDescription,
@@ -24,9 +24,11 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from pymelcloud import DEVICE_TYPE_ATA, DEVICE_TYPE_ATW
+from pymelcloud.atw_device import Zone
 
 from .coordinator import MelCloudConfigEntry, MelCloudDeviceUpdateCoordinator
-from .entity import MelCloudDescriptionEntity
+from .entity import MelCloudDescriptionEntity, MelCloudEntity
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
@@ -284,7 +286,7 @@ async def async_setup_entry(
     """Set up MELCloud device sensors based on config_entry."""
     coordinators = entry.runtime_data
 
-    entities: list[MelDeviceSensor] = [
+    entities: list[MelCloudEntity] = [
         MelDeviceSensor(coordinator, description)
         for description in ATA_SENSORS
         for coordinator in coordinators.get(DEVICE_TYPE_ATA, [])
@@ -304,7 +306,46 @@ async def async_setup_entry(
             if description.enabled(zone)
         ]
     )
+    entities.extend(
+        ManualChangeSensor(coordinator)
+        for kind in (DEVICE_TYPE_ATA, DEVICE_TYPE_ATW)
+        for coordinator in coordinators.get(kind, [])
+    )
     async_add_entities(entities)
+
+
+class ManualChangeSensor(MelCloudEntity, RestoreSensor):
+    """Detection time per physical device, retained across HA restarts."""
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_translation_key = "last_manual_change"
+
+    def __init__(self, coordinator: MelCloudDeviceUpdateCoordinator) -> None:
+        super().__init__(coordinator)
+        device = coordinator.device
+        self._attr_unique_id = f"{device.serial}-{device.mac}-last_manual_change"
+        self._attr_device_info = coordinator.device_info
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        previous = await self.async_get_last_sensor_data()
+        controls = self.coordinator.controls
+        if (
+            previous
+            and isinstance(previous.native_value, datetime)
+            and previous.native_value.tzinfo
+            and controls.last_manual_change is None
+        ):
+            controls.last_manual_change = previous.native_value
+            self.coordinator.async_update_listeners()
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def native_value(self) -> datetime | None:
+        return self.coordinator.controls.last_manual_change
 
 
 class MelDeviceSensor(MelCloudDescriptionEntity, SensorEntity):

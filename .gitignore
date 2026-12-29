@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.*_cache/
+.coverage
+.venv/
+node_modules/
+dist/
+.env*
+.storage/
+*.log

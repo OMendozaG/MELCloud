@@ -1,0 +1,6 @@
+homeassistant==2026.12.4
+home-assistant-frontend==20261125.7
+python-melcloud==0.1.3
+pytest
+pytest-asyncio
+ruff==0.16.0

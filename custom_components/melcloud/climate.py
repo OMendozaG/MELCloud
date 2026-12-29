@@ -1,10 +1,23 @@
 """Platform for climate integration."""
+# Modified by OMendozaG for pending controls and external change detection.
 
 from typing import Any, cast, override
 
-from pymelcloud import DEVICE_TYPE_ATA, DEVICE_TYPE_ATW, AtaDevice, AtwDevice
 import pymelcloud.ata_device as ata
 import pymelcloud.atw_device as atw
+from homeassistant.components.climate import (
+    DEFAULT_MAX_TEMP,
+    DEFAULT_MIN_TEMP,
+    ClimateEntity,
+    ClimateEntityFeature,
+    ClimateServiceArgument,
+    HVACAction,
+    HVACMode,
+)
+from homeassistant.const import UnitOfTemperature
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from pymelcloud import DEVICE_TYPE_ATA, DEVICE_TYPE_ATW, AtaDevice, AtwDevice
 from pymelcloud.atw_device import (
     ZONE_OPERATION_MODE_COOL_FLOW,
     ZONE_OPERATION_MODE_COOL_THERMOSTAT,
@@ -15,19 +28,6 @@ from pymelcloud.atw_device import (
 )
 from pymelcloud.device import PROPERTY_POWER
 
-from homeassistant.components.climate import (
-    ATTR_HVAC_MODE,
-    DEFAULT_MAX_TEMP,
-    DEFAULT_MIN_TEMP,
-    ClimateEntity,
-    ClimateEntityFeature,
-    HVACAction,
-    HVACMode,
-)
-from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-
 from .const import (
     ATTR_STATUS,
     ATTR_VANE_HORIZONTAL,
@@ -36,7 +36,7 @@ from .const import (
     ATTR_VANE_VERTICAL_POSITIONS,
 )
 from .coordinator import MelCloudConfigEntry, MelCloudDeviceUpdateCoordinator
-from .entity import MelCloudEntity
+from .entity import MelCloudControlEntity
 
 ATA_HVAC_MODE_LOOKUP = {
     ata.OPERATION_MODE_HEAT: HVACMode.HEAT,
@@ -98,7 +98,7 @@ async def async_setup_entry(
     async_add_entities(entities)
 
 
-class MelCloudClimate(MelCloudEntity, ClimateEntity):
+class MelCloudClimate(MelCloudControlEntity, ClimateEntity):
     """Base climate device."""
 
     _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
@@ -137,7 +137,6 @@ class AtaDeviceClimate(MelCloudClimate):
     ) -> None:
         """Initialize the climate."""
         super().__init__(coordinator)
-        self._device = ata_device
 
         self._attr_unique_id = (
             f"{self.coordinator.device.serial}-{self.coordinator.device.mac}"
@@ -145,14 +144,14 @@ class AtaDeviceClimate(MelCloudClimate):
         self._attr_device_info = self.coordinator.device_info
 
         # Add horizontal swing if device supports it
-        if self._device.vane_horizontal:
+        if ata_device.vane_horizontal:
             self._attr_supported_features |= ClimateEntityFeature.SWING_HORIZONTAL_MODE
 
     @property
     @override
     def extra_state_attributes(self) -> dict[str, Any] | None:
         """Return the optional state attributes with device specific additions."""
-        attr: dict[str, Any] = {}
+        attr = super().extra_state_attributes
         attr.update(self.coordinator.extra_attributes)
 
         if vane_horizontal := self._device.vane_horizontal:
@@ -196,7 +195,7 @@ class AtaDeviceClimate(MelCloudClimate):
             raise ValueError(f"Invalid hvac_mode [{hvac_mode}]")
 
         set_dict["operation_mode"] = operation_mode
-        if self.hvac_mode == HVACMode.OFF:
+        if not self.coordinator.device.power or self.hvac_mode == HVACMode.OFF:
             set_dict["power"] = True
 
     @override
@@ -232,13 +231,19 @@ class AtaDeviceClimate(MelCloudClimate):
     async def async_set_temperature(self, **kwargs: Any) -> None:
         """Set new target temperature."""
         set_dict: dict[str, Any] = {}
-        if ATTR_HVAC_MODE in kwargs:
+        if ClimateServiceArgument.HVAC_MODE in kwargs:
             self._apply_set_hvac_mode(
-                cast(HVACMode, kwargs.get(ATTR_HVAC_MODE, self.hvac_mode)), set_dict
+                cast(
+                    HVACMode,
+                    kwargs.get(ClimateServiceArgument.HVAC_MODE, self.hvac_mode),
+                ),
+                set_dict,
             )
 
-        if ATTR_TEMPERATURE in kwargs:
-            set_dict["target_temperature"] = kwargs.get(ATTR_TEMPERATURE)
+        if ClimateServiceArgument.TEMPERATURE in kwargs:
+            set_dict["target_temperature"] = kwargs.get(
+                ClimateServiceArgument.TEMPERATURE
+            )
 
         if set_dict:
             await self.coordinator.async_set(set_dict)
@@ -362,10 +367,10 @@ class AtwDeviceZoneClimate(MelCloudClimate):
     ) -> None:
         """Initialize the climate."""
         super().__init__(coordinator)
-        self._device = atw_device
-        self._zone = atw_zone
+        self._original_zone = atw_zone
+        self._zone_index = atw_zone.zone_index
 
-        self._attr_unique_id = f"{self.coordinator.device.serial}-{atw_zone.zone_index}"
+        self._attr_unique_id = f"{atw_device.serial}-{atw_zone.zone_index}"
         self._attr_device_info = self.coordinator.zone_device_info(atw_zone)
 
         self._attr_hvac_modes = [HVACMode.OFF]
@@ -379,9 +384,10 @@ class AtwDeviceZoneClimate(MelCloudClimate):
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return the optional state attributes with device specific additions."""
         return {
+            **super().extra_state_attributes,
             ATTR_STATUS: ATW_ZONE_HVAC_MODE_LOOKUP.get(
                 self._zone.status, self._zone.status
-            )
+            ),
         }
 
     @property
@@ -401,10 +407,14 @@ class AtwDeviceZoneClimate(MelCloudClimate):
             await self.coordinator.async_set({PROPERTY_POWER: False})
             return
 
-        await self._zone.set_operation_mode(self._target_operation_mode(hvac_mode))
-        if not self._device.power:
-            await self.coordinator.async_set({PROPERTY_POWER: True})
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_set(
+            {
+                f"zone_{self._zone_index}_operation_mode": self._target_operation_mode(
+                    hvac_mode
+                ),
+                PROPERTY_POWER: True,
+            }
+        )
 
     def _target_operation_mode(self, hvac_mode: HVACMode) -> str:
         """Return the zone operation mode for a direction, preserving the method."""
@@ -434,6 +444,8 @@ class AtwDeviceZoneClimate(MelCloudClimate):
     @override
     def hvac_action(self) -> HVACAction | None:
         """Return the current running hvac operation."""
+        if self.assumed_state:
+            return None
         if not self._device.power:
             return HVACAction.OFF
         return ATW_ZONE_HVAC_ACTION_LOOKUP.get(self._device.status)
@@ -453,7 +465,15 @@ class AtwDeviceZoneClimate(MelCloudClimate):
     @override
     async def async_set_temperature(self, **kwargs: Any) -> None:
         """Set new target temperature."""
-        await self._zone.set_target_temperature(
-            kwargs.get(ATTR_TEMPERATURE, self.native_target_temperature)
-        )
-        await self.coordinator.async_request_refresh()
+        changes = {}
+        if ClimateServiceArgument.TEMPERATURE in kwargs:
+            changes[f"zone_{self._zone_index}_target_temperature"] = kwargs[
+                ClimateServiceArgument.TEMPERATURE
+            ]
+        if mode := kwargs.get(ClimateServiceArgument.HVAC_MODE):
+            changes[PROPERTY_POWER] = mode != HVACMode.OFF
+            if mode != HVACMode.OFF:
+                changes[f"zone_{self._zone_index}_operation_mode"] = (
+                    self._target_operation_mode(mode)
+                )
+        await self.coordinator.async_set(changes)

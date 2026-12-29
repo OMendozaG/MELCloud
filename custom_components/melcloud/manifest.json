@@ -1,13 +1,32 @@
 {
   "domain": "melcloud",
   "name": "MELCloud",
-  "categories": ["climate.heat_pumps_air_conditioning"],
-  "codeowners": ["@erwindouna"],
+  "after_dependencies": [
+    "lovelace"
+  ],
+  "categories": [
+    "climate.heat_pumps_air_conditioning"
+  ],
+  "codeowners": [
+    "@OMendozaG"
+  ],
   "config_flow": true,
-  "connectivity": ["cloud"],
-  "documentation": "https://www.home-assistant.io/integrations/melcloud",
+  "connectivity": [
+    "cloud"
+  ],
+  "dependencies": [
+    "frontend",
+    "http"
+  ],
+  "documentation": "https://github.com/OMendozaG/MELCloud",
   "integration_type": "device",
   "iot_class": "cloud_polling",
-  "loggers": ["melcloud"],
-  "requirements": ["python-melcloud==0.1.3"]
+  "issue_tracker": "https://github.com/OMendozaG/MELCloud/issues",
+  "loggers": [
+    "pymelcloud"
+  ],
+  "requirements": [
+    "python-melcloud>=0.1.3"
+  ],
+  "version": "1.0.0b1"
 }

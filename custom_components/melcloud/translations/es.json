@@ -1,0 +1,177 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Integración MELCloud ya configurada para este correo electrónico. El token de acceso se ha actualizado.",
+      "cannot_connect": "No se pudo conectar",
+      "invalid_auth": "Autenticación no válida"
+    },
+    "error": {
+      "cannot_connect": "No se pudo conectar",
+      "invalid_auth": "Autenticación no válida",
+      "unknown": "Error inesperado"
+    },
+    "step": {
+      "reauth_confirm": {
+        "data": {
+          "password": "Contraseña",
+          "username": "Correo electrónico"
+        },
+        "description": "La integración MELCloud necesita volver a autenticar los detalles de tu conexión.",
+        "title": "Autenticación caducada para {name}"
+      },
+      "reconfigure": {
+        "data": {
+          "password": "Contraseña"
+        },
+        "data_description": {
+          "password": "Introduce la (nueva) contraseña para MELCloud."
+        },
+        "description": "Vuelve a configurar la entrada para obtener un nuevo token para tu cuenta: `{username}`.",
+        "title": "Vuelve a configurar tu MELCloud"
+      },
+      "user": {
+        "data": {
+          "password": "Contraseña",
+          "username": "Correo electrónico"
+        },
+        "description": "Conéctate usando tu cuenta MELCloud.",
+        "title": "Conectar con MELCloud"
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "boiler_status": {
+        "name": "Caldera"
+      },
+      "booster_heater_status": {
+        "name": "Calentador auxiliar {number}"
+      },
+      "immersion_heater_status": {
+        "name": "Calentador de inmersión"
+      },
+      "valve_2way_status": {
+        "name": "Válvula de 2 vías"
+      },
+      "valve_3way_status": {
+        "name": "Válvula de 3 vías"
+      },
+      "water_pump_status": {
+        "name": "Bomba de agua {number}"
+      }
+    },
+    "number": {
+      "flow_temperature": {
+        "name": "Temperatura del flujo"
+      }
+    },
+    "select": {
+      "operation_mode": {
+        "name": "Modo de funcionamiento",
+        "state": {
+          "curve": "Curva",
+          "flow": "Flujo",
+          "room": "Habitación"
+        }
+      }
+    },
+    "sensor": {
+      "condensing_temperature": {
+        "name": "Temperatura de condensación"
+      },
+      "daily_cooling_energy_consumed": {
+        "name": "Consumo diario de energía de refrigeración"
+      },
+      "daily_cooling_energy_produced": {
+        "name": "Energía de refrigeración diaria producida"
+      },
+      "daily_heating_energy_consumed": {
+        "name": "Consumo diario de energía para calefacción"
+      },
+      "daily_heating_energy_produced": {
+        "name": "Energía de calefacción diaria producida"
+      },
+      "daily_hot_water_energy_consumed": {
+        "name": "Consumo diario de energía para agua caliente"
+      },
+      "daily_hot_water_energy_produced": {
+        "name": "Energía diaria de agua caliente producida"
+      },
+      "demand_percentage": {
+        "name": "Porcentaje de demanda"
+      },
+      "energy_consumed": {
+        "name": "Energía consumida"
+      },
+      "energy_produced": {
+        "name": "Energía producida"
+      },
+      "fan_frequency": {
+        "name": "Frecuencia de la bomba de calor"
+      },
+      "flow_temperature": {
+        "name": "Temperatura del flujo"
+      },
+      "flow_temperature_boiler": {
+        "name": "Temperatura de flujo de la caldera"
+      },
+      "mixing_tank_temperature": {
+        "name": "Temperatura del tanque de mezcla"
+      },
+      "outside_temperature": {
+        "name": "Temperatura exterior"
+      },
+      "return_temperature": {
+        "name": "Temperatura de retorno"
+      },
+      "return_temperature_boiler": {
+        "name": "Temperatura de retorno de la caldera"
+      },
+      "room_temperature": {
+        "name": "Temperatura ambiente"
+      },
+      "tank_temperature": {
+        "name": "Temperatura del depósito"
+      },
+      "last_manual_change": {
+        "name": "Manejado manualmente"
+      }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Error al comunicarse con MELCloud: {error}"
+    },
+    "device_rate_limit_exceeded": {
+      "message": "Se ha superado el límite de conexiones de MELCloud para {device}. Tu cuenta podría estar bloqueada temporalmente."
+    },
+    "rate_limit_exceeded": {
+      "message": "Se ha superado el límite de solicitudes de MELCloud. Es posible que tu cuenta esté bloqueada temporalmente."
+    },
+    "set_number_failed": {
+      "message": "No se pudo enviar el valor al dispositivo."
+    }
+  },
+  "services": {
+    "set_vane_horizontal": {
+      "description": "Establece la posición horizontal de las paletas.",
+      "fields": {
+        "position": {
+          "description": "Posición horizontal de las paletas. Las opciones posibles se encuentran en el atributo de estado vane_horizontal_positions.",
+          "name": "Posición"
+        }
+      },
+      "name": "Establecer paletas horizontales"
+    },
+    "set_vane_vertical": {
+      "description": "Establece la posición vertical de las paletas.",
+      "fields": {
+        "position": {
+          "description": "Posición vertical de la paletas. Las opciones posibles se pueden encontrar en el atributo de estado vane_vertical_positions.",
+          "name": "Posición"
+        }
+      },
+      "name": "Establecer paletas verticales"
+    }
+  }
+}

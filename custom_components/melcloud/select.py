@@ -1,7 +1,11 @@
 """Support for MELCloud device selects."""
+# Modified by OMendozaG for pending controls and external change detection.
 
 from typing import override
 
+from homeassistant.components.select import SelectEntity
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from pymelcloud import DEVICE_TYPE_ATW
 from pymelcloud.atw_device import (
     ZONE_OPERATION_MODE_COOL_FLOW,
@@ -11,10 +15,6 @@ from pymelcloud.atw_device import (
     ZONE_OPERATION_MODE_HEAT_THERMOSTAT,
     Zone,
 )
-
-from homeassistant.components.select import SelectEntity
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import MelCloudConfigEntry, MelCloudDeviceUpdateCoordinator
 from .entity import AtwZoneEntity
@@ -98,5 +98,6 @@ class AtwZoneOperationModeSelect(AtwZoneEntity, SelectEntity):
             mode = COOLING_OPTION_TO_MODE[option]
         else:
             mode = HEATING_OPTION_TO_MODE[option]
-        await self._zone.set_operation_mode(mode)
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_set(
+            {f"zone_{self._zone_index}_operation_mode": mode}
+        )

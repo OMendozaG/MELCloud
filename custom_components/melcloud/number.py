@@ -1,16 +1,9 @@
 """Support for MELCloud device numbers."""
+# Modified by OMendozaG for pending controls and external change detection.
 
-from collections.abc import Awaitable, Callable
 import dataclasses
+from collections.abc import Callable
 from typing import override
-
-from aiohttp import ClientError
-from pymelcloud import DEVICE_TYPE_ATW
-from pymelcloud.atw_device import (
-    ZONE_OPERATION_MODE_COOL_FLOW,
-    ZONE_OPERATION_MODE_HEAT_FLOW,
-    Zone,
-)
 
 from homeassistant.components.number import (
     NumberDeviceClass,
@@ -19,10 +12,14 @@ from homeassistant.components.number import (
 )
 from homeassistant.const import UnitOfTemperature
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from pymelcloud import DEVICE_TYPE_ATW
+from pymelcloud.atw_device import (
+    ZONE_OPERATION_MODE_COOL_FLOW,
+    ZONE_OPERATION_MODE_HEAT_FLOW,
+    Zone,
+)
 
-from .const import DOMAIN
 from .coordinator import MelCloudConfigEntry, MelCloudDeviceUpdateCoordinator
 from .entity import AtwZoneEntity
 
@@ -34,7 +31,6 @@ class MelcloudNumberEntityDescription(NumberEntityDescription):
     """Describes a MELCloud number entity."""
 
     value_fn: Callable[[Zone], float | None]
-    set_fn: Callable[[Zone, float], Awaitable[None]]
     available_fn: Callable[[Zone], bool]
     min_value_fn: Callable[[Zone], float]
     max_value_fn: Callable[[Zone], float]
@@ -47,7 +43,6 @@ ATW_ZONE_NUMBERS: tuple[MelcloudNumberEntityDescription, ...] = (
         device_class=NumberDeviceClass.TEMPERATURE,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         value_fn=lambda zone: zone.target_flow_temperature,
-        set_fn=lambda zone, value: zone.set_target_flow_temperature(value),
         available_fn=lambda zone: zone.operation_mode in FLOW_MODES,
         min_value_fn=lambda zone: (
             5 if zone.operation_mode == ZONE_OPERATION_MODE_COOL_FLOW else 25
@@ -120,11 +115,11 @@ class AtwZoneNumber(AtwZoneEntity, NumberEntity):
     @override
     async def async_set_native_value(self, value: float) -> None:
         """Set a new value."""
-        try:
-            await self.entity_description.set_fn(self._zone, value)
-        except ClientError as err:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="set_number_failed",
-            ) from err
-        await self.coordinator.async_request_refresh()
+        direction = (
+            "cool"
+            if self._zone.operation_mode == ZONE_OPERATION_MODE_COOL_FLOW
+            else "heat"
+        )
+        await self.coordinator.async_set(
+            {f"zone_{self._zone_index}_target_{direction}_flow_temperature": value}
+        )
