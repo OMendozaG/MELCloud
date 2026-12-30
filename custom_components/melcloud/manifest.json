@@ -18,10 +18,10 @@
     "frontend",
     "http"
   ],
-  "documentation": "https://github.com/OMendozaG/MELCloud",
+  "documentation": "https://github.com/OMendozaG/home-asistant-MELCloud",
   "integration_type": "device",
   "iot_class": "cloud_polling",
-  "issue_tracker": "https://github.com/OMendozaG/MELCloud/issues",
+  "issue_tracker": "https://github.com/OMendozaG/home-asistant-MELCloud/issues",
   "loggers": [
     "pymelcloud"
   ],

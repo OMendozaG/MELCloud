@@ -24,7 +24,8 @@ async def test_marketplace_branch(tmp_path):
     with zipfile.ZipFile(data, "w") as archive:
         for name, content in files.items():
             archive.writestr(
-                "MELCloud-main/custom_components/melcloud/" + name, content
+                f"home-asistant-MELCloud-main/custom_components/melcloud/{name}",
+                content,
             )
 
     async def download(url, **kwargs):
@@ -38,7 +39,7 @@ async def test_marketplace_branch(tmp_path):
         hass=SimpleNamespace(async_add_executor_job=asyncio.to_thread),
         async_download_file=download,
     )
-    repo = IntegrationRepository(manager, "OMendozaG/MELCloud")
+    repo = IntegrationRepository(manager, "OMendozaG/home-asistant-MELCloud")
     repo.repository_manifest = RepositoryManifest.from_dict(
         json.loads(Path("hacs.json").read_text())
     )

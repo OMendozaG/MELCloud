@@ -1,4 +1,4 @@
-// MELCloud Live • Lovelace card for the OMendozaG/MELCloud integration.
+// MELCloud Live • Lovelace card for the OMendozaG/home-asistant-MELCloud integration.
 (() => {
   if (customElements.get("melcloud-card")) return;
   const esc = (v) =>
@@ -43,6 +43,7 @@
   };
   const labels = {
     es: {
+      description: "MELCloud · Control y confirmación de cambios",
       pending: "Pendiente",
       error: "Sin confirmar",
       off: "Apagado",
@@ -77,6 +78,7 @@
       raise: "Subir",
     },
     en: {
+      description: "MELCloud · Control settings and confirm changes",
       pending: "Pending",
       error: "Unconfirmed",
       off: "Off",
@@ -111,6 +113,8 @@
       raise: "Increase",
     },
   };
+  const labelsFor = (language) =>
+    language?.startsWith("es") ? labels.es : labels.en;
   const styles = `
     :host{display:block;color:var(--primary-text-color,#202f3d);font:inherit;--soft:var(--secondary-text-color,#637283)}
     *{box-sizing:border-box}ha-card{display:block;background:var(--ha-card-background,var(--card-background-color,#fff));border-radius:var(--ha-card-border-radius,18px);padding:18px;container-type:inline-size}
@@ -242,9 +246,8 @@
         ent = (this.entity = this.ha.states[id]),
         d = id.split(".")[0],
         a = ent?.attributes || {};
-      const t = (key) =>
-        (this.ha.language?.startsWith("es") ? labels.es : labels.en)[key] ??
-        key;
+      const translations = labelsFor(this.ha.language);
+      const t = (key) => translations[key] ?? key;
       const read = (k, fallback) => this.requests.get(k)?.value ?? fallback;
       const unavailable =
         !ent || ["unavailable", "unknown"].includes(ent.state);
@@ -401,7 +404,9 @@
   window.customCards.push({
     type: "melcloud-card",
     name: "MELCloud Live",
-    description: "MELCloud · Control y confirmación de cambios",
+    get description() {
+      return labelsFor(document.documentElement.lang).description;
+    },
     preview: true,
   });
 })();
