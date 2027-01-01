@@ -56,14 +56,14 @@
 
 ## Last verified upstream review
 
-2027-01-01 03:22 UTC. Original import at `7c28e8e8dce6bf98d904d6629af4703df8d3170b`.
+2027-01-01 14:02 UTC. Original import at `7c28e8e8dce6bf98d904d6629af4703df8d3170b`.
 All 17 integration files in that import match the stable release. Neither
 path has changed since the December 30 review.
 
 | Branch or tag | Core SHA | Last integration change | Last test change |
 | --- | --- | --- | --- |
 | 2026.12.4 | cd52891c1d391d0dcb625381e3a9462a06baab25 | 879a049771dbcb9e2e176f76bb6166fb408bc430 | 5bcfc58d8d8184f93517c233ad8f6a6ee8b6dec1 |
-| dev | fe30943eef2f60a25f96ce0b0091c80cd3638b24 | 8e821db7d6f21715cc8a21a4bc9344d8ad4ba64d | 862a1b760eadbb2693b34d615385d23a9e1ad0a5 |
+| dev | 4738da19cbd1bdcae344a55ce2277ad9d8fd2fc1 | 8e821db7d6f21715cc8a21a4bc9344d8ad4ba64d | 862a1b760eadbb2693b34d615385d23a9e1ad0a5 |
 
 The only component change on `dev` since the stable release is Core PR #195969
 in `climate.py`. We adopted `ClimateServiceArgument` and verified it on 2026.12.4.

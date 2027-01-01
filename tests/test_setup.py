@@ -80,8 +80,12 @@ async def test_custom_setup_services_and_reload(tmp_path, language):
             external = registry.async_get_entity_id(
                 "sensor", "melcloud", "test-simulation-last_external_manual_control"
             )
-            assert sensor == "sensor.simulated_room_last_manual_control"
-            assert external == "sensor.simulated_room_last_external_manual_control"
+            if language == "es":
+                assert sensor == "sensor.simulated_room_ultimo_control_manual"
+                assert external == "sensor.simulated_room_ultimo_control_manual_externo"
+            else:
+                assert sensor == "sensor.simulated_room_last_manual_control"
+                assert external == "sensor.simulated_room_last_external_manual_control"
             assert hass.states.get(sensor).name.endswith(
                 "Último control manual" if language == "es" else "Last manual control"
             )

@@ -331,11 +331,6 @@ class ManualChangeSensor(MelCloudEntity, RestoreSensor):
         self._attr_device_info = coordinator.device_info
         self._external = external
 
-    @property
-    def suggested_object_id(self) -> str | None:
-        """Keep the entity ID suffix independent of the display language."""
-        return self._attr_translation_key
-
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         previous = await self.async_get_last_sensor_data()
