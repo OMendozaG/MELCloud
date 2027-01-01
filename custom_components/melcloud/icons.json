@@ -31,6 +31,12 @@
       }
     },
     "sensor": {
+      "last_manual_control": {
+        "default": "mdi:gesture-tap"
+      },
+      "last_external_manual_control": {
+        "default": "mdi:remote"
+      },
       "daily_cooling_energy_consumed": {
         "default": "mdi:snowflake"
       },

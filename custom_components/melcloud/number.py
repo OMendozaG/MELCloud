@@ -120,6 +120,6 @@ class AtwZoneNumber(AtwZoneEntity, NumberEntity):
             if self._zone.operation_mode == ZONE_OPERATION_MODE_COOL_FLOW
             else "heat"
         )
-        await self.coordinator.async_set(
+        await self._async_set(
             {f"zone_{self._zone_index}_target_{direction}_flow_temperature": value}
         )

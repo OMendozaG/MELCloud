@@ -203,7 +203,7 @@ class AtaDeviceClimate(MelCloudClimate):
         """Set new target hvac mode."""
         set_dict: dict[str, Any] = {}
         self._apply_set_hvac_mode(hvac_mode, set_dict)
-        await self.coordinator.async_set(set_dict)
+        await self._async_set(set_dict)
 
     @property
     @override
@@ -246,7 +246,7 @@ class AtaDeviceClimate(MelCloudClimate):
             )
 
         if set_dict:
-            await self.coordinator.async_set(set_dict)
+            await self._async_set(set_dict)
 
     @property
     @override
@@ -257,7 +257,7 @@ class AtaDeviceClimate(MelCloudClimate):
     @override
     async def async_set_fan_mode(self, fan_mode: str) -> None:
         """Set new target fan mode."""
-        await self.coordinator.async_set({"fan_speed": fan_mode})
+        await self._async_set({"fan_speed": fan_mode})
 
     @property
     @override
@@ -272,7 +272,7 @@ class AtaDeviceClimate(MelCloudClimate):
                 f"Invalid horizontal vane position {position}. Valid positions:"
                 f" [{self._device.vane_horizontal_positions}]."
             )
-        await self.coordinator.async_set({ata.PROPERTY_VANE_HORIZONTAL: position})
+        await self._async_set({ata.PROPERTY_VANE_HORIZONTAL: position})
 
     async def async_set_vane_vertical(self, position: str) -> None:
         """Set vertical vane position."""
@@ -281,7 +281,7 @@ class AtaDeviceClimate(MelCloudClimate):
                 f"Invalid vertical vane position {position}. Valid positions:"
                 f" [{self._device.vane_vertical_positions}]."
             )
-        await self.coordinator.async_set({ata.PROPERTY_VANE_VERTICAL: position})
+        await self._async_set({ata.PROPERTY_VANE_VERTICAL: position})
 
     @property
     @override
@@ -320,12 +320,12 @@ class AtaDeviceClimate(MelCloudClimate):
     @override
     async def async_turn_on(self) -> None:
         """Turn the entity on."""
-        await self.coordinator.async_set({"power": True})
+        await self._async_set({"power": True})
 
     @override
     async def async_turn_off(self) -> None:
         """Turn the entity off."""
-        await self.coordinator.async_set({"power": False})
+        await self._async_set({"power": False})
 
     @property
     @override
@@ -404,10 +404,10 @@ class AtwDeviceZoneClimate(MelCloudClimate):
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
         """Set new target hvac mode."""
         if hvac_mode == HVACMode.OFF:
-            await self.coordinator.async_set({PROPERTY_POWER: False})
+            await self._async_set({PROPERTY_POWER: False})
             return
 
-        await self.coordinator.async_set(
+        await self._async_set(
             {
                 f"zone_{self._zone_index}_operation_mode": self._target_operation_mode(
                     hvac_mode
@@ -433,12 +433,12 @@ class AtwDeviceZoneClimate(MelCloudClimate):
     @override
     async def async_turn_on(self) -> None:
         """Turn the entity on."""
-        await self.coordinator.async_set({PROPERTY_POWER: True})
+        await self._async_set({PROPERTY_POWER: True})
 
     @override
     async def async_turn_off(self) -> None:
         """Turn the entity off."""
-        await self.coordinator.async_set({PROPERTY_POWER: False})
+        await self._async_set({PROPERTY_POWER: False})
 
     @property
     @override
@@ -476,4 +476,4 @@ class AtwDeviceZoneClimate(MelCloudClimate):
                 changes[f"zone_{self._zone_index}_operation_mode"] = (
                     self._target_operation_mode(mode)
                 )
-        await self.coordinator.async_set(changes)
+        await self._async_set(changes)

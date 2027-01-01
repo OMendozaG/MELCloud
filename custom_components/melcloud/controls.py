@@ -33,6 +33,7 @@ ATA = {
     "VaneVertical",
 }
 TANK = {"Power", "ForcedHotWaterMode", "SetTankWaterTemperature"}
+TRANSITIONS = {"Power", "OperationMode", "OperationModeZone1", "OperationModeZone2"}
 
 
 def zone_fields(index: int) -> set[str]:
@@ -48,12 +49,23 @@ def zone_fields(index: int) -> set[str]:
     }
 
 
-def encode(device: Device, properties: dict[str, Any]) -> dict[str, tuple[Any, int]]:
+@dataclass(frozen=True)
+class Setting:
+    """Keep the origin of each edit through batching and replacement."""
+
+    value: Any
+    flags: int
+    manual: bool
+
+
+def encode(
+    device: Device, properties: dict[str, Any], *, manual: bool
+) -> dict[str, Setting]:
     """Use python-melcloud's validators, rounding and per-field write masks."""
     changes = {}
     for key, value in properties.items():
         if key == PROPERTY_POWER:
-            changes["Power"] = (value, 1)
+            changes["Power"] = Setting(value, 1, manual)
             continue
         if key.startswith("zone_") and key.endswith("_operation_mode"):
             value = _REVERSE_ZONE_OPERATION_MODE_LOOKUP[value]
@@ -61,7 +73,7 @@ def encode(device: Device, properties: dict[str, Any]) -> dict[str, tuple[Any, i
         device.apply_write(patch, key, value)
         flags = patch.pop(EFFECTIVE_FLAGS)
         ((field, normalized),) = patch.items()
-        changes[field] = (normalized, flags)
+        changes[field] = Setting(normalized, flags, manual)
     return changes
 
 
@@ -69,7 +81,7 @@ def encode(device: Device, properties: dict[str, Any]) -> dict[str, tuple[Any, i
 class Expected:
     """One transmitted setting awaiting independent confirmation."""
 
-    value: Any
+    setting: Setting
     deadline: float
     reads: int = 0
 
@@ -87,10 +99,11 @@ class Controls:
             else (TANK | zone_fields(1) | zone_fields(2))
         )
         self.baseline: dict[str, Any] = {}
-        self.last_manual_change: datetime | None = None
+        self.last_manual_control: datetime | None = None
+        self.last_external_manual_control: datetime | None = None
         self.error: str | None = None
-        self._queued: dict[str, tuple[Any, int]] = {}
-        self._sending: dict[str, tuple[Any, int]] = {}
+        self._queued: dict[str, Setting] = {}
+        self._sending: dict[str, Setting] = {}
         self._sent: dict[str, Expected] = {}
         self._uncertain: dict[str, Any] = {}
         self._batch: asyncio.Task | None = None
@@ -100,8 +113,8 @@ class Controls:
     @property
     def pending(self) -> dict[str, Any]:
         """Last input wins independently for each setting."""
-        return {k: item.value for k, item in self._sent.items()} | {
-            k: v for k, (v, _) in (self._sending | self._queued).items()
+        return {k: item.setting.value for k, item in self._sent.items()} | {
+            k: v.value for k, v in (self._sending | self._queued).items()
         }
 
     @property
@@ -113,7 +126,7 @@ class Controls:
         preview._state = self.device._state | changes
         return preview
 
-    async def set(self, properties: dict[str, Any]) -> None:
+    async def set(self, properties: dict[str, Any], *, manual: bool) -> None:
         """Publish the preview before the first await, including queued edits."""
         if (
             self._closed
@@ -122,7 +135,7 @@ class Controls:
         ):
             raise HomeAssistantError("MELCloud has no current device data")
         try:
-            changes = encode(self.device, properties)
+            changes = encode(self.device, properties, manual=manual)
         except (ValueError, KeyError, TypeError) as err:
             raise ServiceValidationError("Invalid MELCloud setting") from err
         if not changes:
@@ -155,9 +168,9 @@ class Controls:
             payload = self.device._state.copy()
             payload[EFFECTIVE_FLAGS] = 0
             payload[HAS_PENDING_COMMAND] = True
-            for key, (value, flags) in self._sending.items():
-                payload[key] = value
-                payload[EFFECTIVE_FLAGS] |= flags
+            for key, setting in self._sending.items():
+                payload[key] = setting.value
+                payload[EFFECTIVE_FLAGS] |= setting.flags
             try:
                 async with asyncio.timeout(WRITE_TIMEOUT):
                     reply = await self.device._client.set_device_state(payload)
@@ -169,14 +182,14 @@ class Controls:
                     c.config_entry.async_start_reauth(c.hass)
                 elif not isinstance(err, ClientResponseError):
                     self._uncertain.update(
-                        {k: v for k, (v, _) in self._sending.items()}
+                        {k: v.value for k, v in self._sending.items()}
                     )
                 raise HomeAssistantError(
                     "MELCloud could not confirm submission"
                 ) from err
             else:
-                for key, (value, _) in self._sending.items():
-                    self._sent[key] = Expected(value, monotonic() + VERIFY_TIMEOUT)
+                for key, setting in self._sending.items():
+                    self._sent[key] = Expected(setting, monotonic() + VERIFY_TIMEOUT)
                     self._uncertain.pop(key, None)
                 self._schedule()
             finally:
@@ -206,40 +219,37 @@ class Controls:
         if not state or state.get(HAS_PENDING_COMMAND):
             return
         # A mode or power change may reset fan or vane settings on the unit.
-        local_transition = any(
-            key in self._sent
-            and state.get(key) == self._sent[key].value
-            and self.baseline.get(key) != state.get(key)
-            for key in (
-                "Power",
-                "OperationMode",
-                "OperationModeZone1",
-                "OperationModeZone2",
-            )
-        )
-        external = False
+        local_transition = external = manual = False
         self.error = None
         for key in self.fields:
             if (value := state.get(key)) is None:
                 continue
             old = self.baseline.get(key)
+            changed = old is not None and value != old
             if expected := self._sent.get(key):
                 expected.reads += 1
-                if value != expected.value:
+                if value != expected.setting.value:
                     # An immediate read may still return the previous status.
                     if expected.reads == 1:
                         continue
                     self.error = "not_confirmed"
+                    # The next poll can still receive a delayed cloud echo.
+                    if not changed:
+                        self._uncertain[key] = expected.setting.value
+                elif changed:
+                    manual |= expected.setting.manual
+                    local_transition |= key in TRANSITIONS
                 del self._sent[key]
-            elif (
-                value != self._uncertain.pop(key, None)
-                and old is not None
-                and value != old
-            ):
+            elif value == self._uncertain.pop(key, None):
+                local_transition |= changed and key in TRANSITIONS
+            elif changed:
                 external = True
             self.baseline[key] = value
         if external and not local_transition:
-            self.last_manual_change = dt_util.utcnow()
+            self.last_external_manual_control = dt_util.utcnow()
+            self.last_manual_control = self.last_external_manual_control
+        elif manual:
+            self.last_manual_control = dt_util.utcnow()
         self._schedule()
 
     def _schedule(self) -> None:
@@ -262,7 +272,7 @@ class Controls:
             key for key, cmd in self._sent.items() if cmd.deadline <= monotonic()
         ]
         for key in expired:
-            self._uncertain[key] = self._sent.pop(key).value
+            self._uncertain[key] = self._sent.pop(key).setting.value
         if expired:
             self.error = "not_confirmed"
             self.coordinator.async_update_listeners()

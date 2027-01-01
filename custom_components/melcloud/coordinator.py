@@ -185,6 +185,6 @@ class MelCloudDeviceUpdateCoordinator(DataUpdateCoordinator[None]):
             self.update_interval = timedelta(minutes=DEFAULT_UPDATE_INTERVAL)
             raise UpdateFailed(message) from exception
 
-    async def async_set(self, properties: dict[str, Any]) -> None:
+    async def async_set(self, properties: dict[str, Any], *, manual: bool = False) -> None:
         """Publish the request immediately and await its batched submission."""
-        await self.controls.set(properties)
+        await self.controls.set(properties, manual=manual)

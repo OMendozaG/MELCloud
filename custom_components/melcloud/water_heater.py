@@ -64,12 +64,12 @@ class AtwWaterHeater(MelCloudControlEntity, WaterHeaterEntity):
     @override
     async def async_turn_on(self, **_kwargs: Any) -> None:
         """Turn the entity on."""
-        await self.coordinator.async_set({PROPERTY_POWER: True})
+        await self._async_set({PROPERTY_POWER: True})
 
     @override
     async def async_turn_off(self, **_kwargs: Any) -> None:
         """Turn the entity off."""
-        await self.coordinator.async_set({PROPERTY_POWER: False})
+        await self._async_set({PROPERTY_POWER: False})
 
     @property
     @override
@@ -110,7 +110,7 @@ class AtwWaterHeater(MelCloudControlEntity, WaterHeaterEntity):
     @override
     async def async_set_temperature(self, **kwargs: Any) -> None:
         """Set new target temperature."""
-        await self.coordinator.async_set(
+        await self._async_set(
             {
                 PROPERTY_TARGET_TANK_TEMPERATURE: kwargs.get(
                     "temperature", self.native_target_temperature
@@ -121,7 +121,7 @@ class AtwWaterHeater(MelCloudControlEntity, WaterHeaterEntity):
     @override
     async def async_set_operation_mode(self, operation_mode: str) -> None:
         """Set new target operation mode."""
-        await self.coordinator.async_set({PROPERTY_OPERATION_MODE: operation_mode})
+        await self._async_set({PROPERTY_OPERATION_MODE: operation_mode})
 
     @property
     @override

@@ -307,9 +307,10 @@ async def async_setup_entry(
         ]
     )
     entities.extend(
-        ManualChangeSensor(coordinator)
+        ManualChangeSensor(coordinator, external=external)
         for kind in (DEVICE_TYPE_ATA, DEVICE_TYPE_ATW)
         for coordinator in coordinators.get(kind, [])
+        for external in (False, True)
     )
     async_add_entities(entities)
 
@@ -318,13 +319,22 @@ class ManualChangeSensor(MelCloudEntity, RestoreSensor):
     """Detection time per physical device, retained across HA restarts."""
 
     _attr_device_class = SensorDeviceClass.TIMESTAMP
-    _attr_translation_key = "last_manual_change"
 
-    def __init__(self, coordinator: MelCloudDeviceUpdateCoordinator) -> None:
+    def __init__(
+        self, coordinator: MelCloudDeviceUpdateCoordinator, *, external: bool = False
+    ) -> None:
         super().__init__(coordinator)
         device = coordinator.device
-        self._attr_unique_id = f"{device.serial}-{device.mac}-last_manual_change"
+        key = "last_external_manual_control" if external else "last_manual_control"
+        self._attr_translation_key = key
+        self._attr_unique_id = f"{device.serial}-{device.mac}-{key}"
         self._attr_device_info = coordinator.device_info
+        self._external = external
+
+    @property
+    def suggested_object_id(self) -> str | None:
+        """Keep the entity ID suffix independent of the display language."""
+        return self._attr_translation_key
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -334,9 +344,12 @@ class ManualChangeSensor(MelCloudEntity, RestoreSensor):
             previous
             and isinstance(previous.native_value, datetime)
             and previous.native_value.tzinfo
-            and controls.last_manual_change is None
+            and self.native_value is None
         ):
-            controls.last_manual_change = previous.native_value
+            if self._external:
+                controls.last_external_manual_control = previous.native_value
+            else:
+                controls.last_manual_control = previous.native_value
             self.coordinator.async_update_listeners()
 
     @property
@@ -345,7 +358,9 @@ class ManualChangeSensor(MelCloudEntity, RestoreSensor):
 
     @property
     def native_value(self) -> datetime | None:
-        return self.coordinator.controls.last_manual_change
+        if self._external:
+            return self.coordinator.controls.last_external_manual_control
+        return self.coordinator.controls.last_manual_control
 
 
 class MelDeviceSensor(MelCloudDescriptionEntity, SensorEntity):

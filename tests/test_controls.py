@@ -166,7 +166,7 @@ async def test_batch_preview_and_readback(make):
     await c.async_refresh()
     assert not ac.assumed_state and c.device.power is True
     assert (
-        ac.native_target_temperature == 23.5 and c.controls.last_manual_change is None
+        ac.native_target_temperature == 23.5 and c.controls.last_manual_control is None
     )
 
 
@@ -199,7 +199,8 @@ async def test_external_changes(make, key, value):
     assert (
         first
         and first.tzinfo
-        and ac.extra_state_attributes["last_manual_change"] == first
+        and ac.extra_state_attributes["last_manual_control"] == first
+        and ac.extra_state_attributes["last_external_manual_control"] == first
     )
     await c.async_refresh()
     assert sensor.native_value == first
@@ -211,11 +212,73 @@ async def test_external_changes(make, key, value):
     before = sensor.native_value
     await c.async_refresh()
     assert sensor.native_value == before
+    assert c.controls.last_external_manual_control == before
+
+
+async def test_manual_origin_per_batched_setting(make):
+    """Only a confirmed change to a user-edited field advances the manual time."""
+    api, c = await make()
+    user = AtaDeviceClimate(c, c.device)
+    automation = AtaDeviceClimate(c, c.device)
+    user.async_set_context(core.Context(user_id="user"))
+    automation.async_set_context(core.Context(user_id="user", parent_id="automation"))
+    await asyncio.gather(
+        user.async_set_temperature(temperature=25),
+        automation.async_set_temperature(temperature=24),
+        user.async_set_fan_mode("1"),
+    )
+    api.apply()
+    await c.async_refresh()
+    assert api.set_device_state.await_count == 1
+    assert c.controls.last_manual_control is None
+    assert c.controls.last_external_manual_control is None
+    await asyncio.gather(
+        user.async_set_swing_mode("swing"),
+        automation.async_set_fan_mode("2"),
+    )
+    assert c.controls.last_manual_control is None
+    api.apply()
+    api.state["HasPendingCommand"] = True
+    await c.async_refresh()
+    assert c.controls.last_manual_control is None
+    api.state["HasPendingCommand"] = False
+    await c.async_refresh()
+    assert c.controls.last_manual_control is not None
+    assert c.controls.last_external_manual_control is None
+
+
+@pytest.mark.parametrize("target", ["zone", "flow", "select", "tank"])
+async def test_manual_air_to_water_commands(make, target):
+    api, c = await make(1)
+    z1, z2 = c.device.zones
+    zone = AtwDeviceZoneClimate(c, c.device, z1)
+    flow = AtwZoneNumber(c, z2, ATW_ZONE_NUMBERS[0])
+    select = AtwZoneOperationModeSelect(c, z1)
+    tank = AtwWaterHeater(c, c.device)
+    entity, action = {
+        "zone": (zone, lambda: zone.async_set_temperature(temperature=21)),
+        "flow": (flow, lambda: flow.async_set_native_value(36)),
+        "select": (select, lambda: select.async_select_option("flow")),
+        "tank": (tank, lambda: tank.async_set_temperature(temperature=50)),
+    }[target]
+    entity.async_set_context(core.Context(user_id="user"))
+    await action()
+    api.apply()
+    await c.async_refresh()
+    manual = c.controls.last_manual_control
+    assert manual is not None
+    for control in (zone, flow, select, tank):
+        assert control.extra_state_attributes["last_manual_control"] == manual
+        assert control.extra_state_attributes["last_external_manual_control"] is None
+    api.state["SetTankWaterTemperature"] = 48
+    await c.async_refresh()
+    assert c.controls.last_manual_control == c.controls.last_external_manual_control > manual
 
 
 async def test_error_timeout_and_late_delivery(make):
     api, c = await make()
     ac = AtaDeviceClimate(c, c.device)
+    ac.async_set_context(core.Context(user_id="user"))
     api.set_device_state.side_effect = ClientConnectionError()
     with pytest.raises(HomeAssistantError):
         await ac.async_turn_on()
@@ -234,7 +297,8 @@ async def test_error_timeout_and_late_delivery(make):
     assert c.controls.error == "not_confirmed"
     api.apply()
     await c.async_refresh()
-    assert c.controls.last_manual_change is None
+    assert c.controls.last_manual_control is None
+    assert c.controls.last_external_manual_control is None
     assert ac.native_target_temperature == 26 and api.set_device_state.await_count == 2
 
 
@@ -247,8 +311,12 @@ async def test_ignored_and_other_field_changed(make):
     api.state["VaneVertical"] = 4
     await c.async_refresh()
     assert ac.native_target_temperature == 22 and c.controls.error == "not_confirmed"
-    assert c.controls.last_manual_change is not None
+    assert c.controls.last_manual_control is not None
     assert not ac.assumed_state
+    detected = c.controls.last_external_manual_control
+    api.state["SetTemperature"] = 25
+    await c.async_refresh()
+    assert c.controls.last_manual_control == c.controls.last_external_manual_control == detected
 
 
 async def test_last_edit_wins(make):
@@ -261,7 +329,7 @@ async def test_last_edit_wins(make):
     assert ac.native_target_temperature == 25
     api.apply()
     await c.async_refresh()
-    assert not ac.assumed_state and c.controls.last_manual_change is None
+    assert not ac.assumed_state and c.controls.last_manual_control is None
 
 
 async def test_zones_and_water_heater(make):
@@ -294,10 +362,10 @@ async def test_zones_and_water_heater(make):
     assert not tank.assumed_state and not select.assumed_state
     api.state["OperationMode"] = 2
     await c.async_refresh()
-    assert c.controls.last_manual_change is None
+    assert c.controls.last_manual_control is None
     api.state["SetTemperatureZone2"] = 22
     await c.async_refresh()
-    assert c.controls.last_manual_change
+    assert c.controls.last_manual_control
 
 
 async def test_two_posts_stale_response_and_automatic_fan_change(make):
@@ -307,7 +375,7 @@ async def test_two_posts_stale_response_and_automatic_fan_change(make):
     api.apply()
     api.state["SetFanSpeed"] = 3
     await c.async_refresh()
-    assert c.controls.last_manual_change is None
+    assert c.controls.last_manual_control is None
     await ac.async_set_temperature(temperature=20)
     api.apply()
     await ac.async_set_temperature(temperature=21)
@@ -315,7 +383,7 @@ async def test_two_posts_stale_response_and_automatic_fan_change(make):
     assert ac.assumed_state and ac.native_target_temperature == 21
     api.apply()
     await c.async_refresh()
-    assert not ac.assumed_state and c.controls.last_manual_change is None
+    assert not ac.assumed_state and c.controls.last_manual_control is None
 
 
 async def test_pending_one_device_does_not_affect_another(make):
@@ -325,7 +393,7 @@ async def test_pending_one_device_does_not_affect_another(make):
     b.state["Power"] = True
     await second.async_refresh()
     assert first.controls.pending == {"Power": True}
-    assert second.controls.pending == {} and second.controls.last_manual_change
+    assert second.controls.pending == {} and second.controls.last_manual_control
     first.controls.close()
     assert first.controls._timer is None
     assert a.set_device_state.await_count == 1

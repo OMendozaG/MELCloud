@@ -65,7 +65,8 @@
       curve: "Curva",
       force_hot_water: "Forzar ACS",
       mode: "Modo",
-      manual: "Manejado manualmente",
+      last_manual_control: "Último control manual",
+      last_external_manual_control: "Último control manual externo",
       "1_left": "1 · Izquierda",
       "5_right": "5 · Derecha",
       "1_up": "1 · Arriba",
@@ -100,7 +101,8 @@
       curve: "Curve",
       force_hot_water: "Force hot water",
       mode: "Mode",
-      manual: "Manually operated",
+      last_manual_control: "Last manual control",
+      last_external_manual_control: "Last external manual control",
       "1_left": "1 · Left",
       "5_right": "5 · Right",
       "1_up": "1 · Up",
@@ -141,7 +143,8 @@
     .setting>span:first-child svg{color:var(--soft)}
     .value{color:var(--tone);font-weight:600}
     select{position:absolute;inset:0;opacity:0;width:100%;height:100%}.setting:focus-within{outline:2px solid var(--tone)}
-    footer{border-top:1px solid var(--divider-color,#dce3e9);padding-top:13px;margin-top:8px;flex-wrap:wrap;gap:4px}
+    footer{border-top:1px solid var(--divider-color,#dce3e9);padding-top:13px;margin-top:8px;flex-direction:column;align-items:stretch;gap:6px}
+    footer .row{flex-wrap:wrap;gap:3px 8px}footer time{margin-left:auto;font-variant-numeric:tabular-nums}
     time{font-weight:500}.unavailable{padding:20px 0;color:var(--soft)}
     @container(max-width:250px){svg{height:17px;width:17px}.setting{font-size:12px}.modes{flex-wrap:wrap}.modes button{min-width:42px}.power,.step{width:37px;height:37px}.dial{padding-inline:0}.title{font-size:15px}}
   `;
@@ -310,17 +313,18 @@
           "step",
           dir < 0 ? temperature <= min : temperature >= max,
         );
-      const when = a.last_manual_change ? new Date(a.last_manual_change) : null;
-      const date =
-        when && !isNaN(when)
-          ? new Intl.DateTimeFormat(this.ha.language, {
-              month: "short",
-              day: "numeric",
-              hour: "2-digit",
-              minute: "2-digit",
-              timeZone: this.ha.config?.time_zone,
-            }).format(when)
-          : t("never");
+      const dateFormat = new Intl.DateTimeFormat(this.ha.language, {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: this.ha.config?.time_zone,
+      });
+      const timestamp = (key) => {
+        const when = a[key] && new Date(a[key]);
+        const date = when && !isNaN(when) ? dateFormat.format(when) : t("never");
+        return `<div class="row"><span>${t(key)}</span><time title="${esc(a[key])}">${esc(date)}</time></div>`;
+      };
       const controls = `
         ${Number.isFinite(temperature) && (d === "number" || a.temperature != null) ? `<div class="dial">${tempButton(-1)}<div><div class="caption">${t("target")}</div><div class="target">${temperature}<small>${unit}</small></div>${a.current_temperature != null ? `<div class="caption">${t("room")} · ${esc(a.current_temperature)}${unit}</div>` : ""}</div>${tempButton(1)}</div>` : ""}
         ${
@@ -351,7 +355,7 @@
         <div class="row"><span class="state" role="status">${esc(t(state))}</span>
         ${["climate", "water_heater"].includes(d) ? button("power", on ? "turn_off" : "turn_on", t("power"), icon("power"), "power" + (on ? " active" : ""), unavailable) : ""}</div></header>
         ${unavailable ? "" : controls}
-        <footer><span>${t("manual")}</span><time title="${esc(a.last_manual_change)}">${esc(date)}</time></footer>
+        <footer>${timestamp("last_manual_control")}${timestamp("last_external_manual_control")}</footer>
       </ha-card>`;
       if (focus)
         Array.from(this.shadowRoot.querySelectorAll("[data-key]"))

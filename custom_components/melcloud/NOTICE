@@ -6,8 +6,9 @@ Copyright Home Assistant contributors. Distributed under Apache License 2.0.
 The compiled English and Spanish translations come from the corresponding
 Home Assistant release. The climate action argument update follows Core PR #195969.
 
-OMendozaG modifications, 2026. Modified files in the original component include
+OMendozaG modifications, 2026–2027. Modified files in the original component include
 __init__.py, climate.py, coordinator.py, entity.py, number.py, select.py, sensor.py,
-water_heater.py, manifest.json, strings.json and the English and Spanish translations.
-Added command previews, confirmation, manual change tracking and a Lovelace card.
+water_heater.py, manifest.json, icons.json, strings.json and the English and Spanish
+translations.
+Added command previews, confirmation, manual and external control timestamps and a Lovelace card.
 This is an independent community distribution.

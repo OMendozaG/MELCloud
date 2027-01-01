@@ -43,6 +43,12 @@ class MelCloudDescriptionEntity(MelCloudEntity):
 class MelCloudControlEntity(MelCloudEntity):
     """Common preview and confirmation attributes for writable entities."""
 
+    async def _async_set(self, properties: dict[str, Any]) -> None:
+        """Capture direct user actions before other service calls join the batch."""
+        context = self._context
+        manual = bool(context and context.user_id and context.parent_id is None)
+        await self.coordinator.async_set(properties, manual=manual)
+
     @property
     def _device(self):
         return self.coordinator.controls.view
@@ -74,7 +80,8 @@ class MelCloudControlEntity(MelCloudEntity):
             "command_pending": self.assumed_state,
             "pending_fields": self._pending_fields,
             "command_error": controls.error,
-            "last_manual_change": controls.last_manual_change,
+            "last_manual_control": controls.last_manual_control,
+            "last_external_manual_control": controls.last_external_manual_control,
             "melcloud_power": self._device.power,
         }
 

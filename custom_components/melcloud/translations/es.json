@@ -133,8 +133,11 @@
       "tank_temperature": {
         "name": "Temperatura del depósito"
       },
-      "last_manual_change": {
-        "name": "Manejado manualmente"
+      "last_manual_control": {
+        "name": "Último control manual"
+      },
+      "last_external_manual_control": {
+        "name": "Último control manual externo"
       }
     }
   },

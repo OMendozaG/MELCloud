@@ -6,13 +6,16 @@ from pathlib import Path
 from types import MappingProxyType
 from unittest.mock import patch
 
+import pytest
 from homeassistant import bootstrap, config_entries, core, loader
+from homeassistant.auth.const import GROUP_ID_ADMIN
 from homeassistant.helpers import entity_registry as er
 from pymelcloud import DEVICE_TYPE_ATA, DEVICE_TYPE_ATW, AtaDevice, AtwDevice
 from test_controls import Cloud
 
 
-async def test_custom_setup_services_and_reload(tmp_path):
+@pytest.mark.parametrize("language", ["en", "es"])
+async def test_custom_setup_services_and_reload(tmp_path, language):
     await asyncio.to_thread(
         shutil.copytree,
         Path("custom_components/melcloud"),
@@ -31,6 +34,7 @@ async def test_custom_setup_services_and_reload(tmp_path):
             "unit_system": "metric",
             "currency": "EUR",
             "country": "ES",
+            "language": language,
         },
         "http": {"server_host": "127.0.0.1"},
     }
@@ -71,12 +75,24 @@ async def test_custom_setup_services_and_reload(tmp_path):
             assert entry.state == config_entries.ConfigEntryState.LOADED
             registry = er.async_get(hass)
             sensor = registry.async_get_entity_id(
-                "sensor", "melcloud", "test-simulation-last_manual_change"
+                "sensor", "melcloud", "test-simulation-last_manual_control"
+            )
+            external = registry.async_get_entity_id(
+                "sensor", "melcloud", "test-simulation-last_external_manual_control"
+            )
+            assert sensor == "sensor.simulated_room_last_manual_control"
+            assert external == "sensor.simulated_room_last_external_manual_control"
+            assert hass.states.get(sensor).name.endswith(
+                "Último control manual" if language == "es" else "Last manual control"
+            )
+            assert hass.states.get(external).name.endswith(
+                "Último control manual externo" if language == "es" else "Last external manual control"
             )
             climate = registry.async_get_entity_id(
                 "climate", "melcloud", "test-simulation"
             )
             assert hass.states.get(sensor).state == "unknown"
+            assert hass.states.get(external).state == "unknown"
             assert hass.states.get(climate).state == "off"
             assert len(hass.states.async_entity_ids("climate")) == 3
             assert hass.states.async_entity_ids("number")
@@ -97,12 +113,28 @@ async def test_custom_setup_services_and_reload(tmp_path):
             assert hass.states.get(sensor).state == "unknown"
             api.state["SetTemperature"] = 23
             await c.async_refresh()
-            manual = hass.states.get(sensor).state
-            assert manual not in ("unknown", "unavailable")
+            detected = c.controls.last_external_manual_control
+            assert detected is not None and detected == c.controls.last_manual_control
+            user = await hass.auth.async_create_user("User", group_ids=[GROUP_ID_ADMIN])
+            await hass.services.async_call(
+                "climate",
+                "set_temperature",
+                {"entity_id": climate, "temperature": 25},
+                blocking=True,
+                context=core.Context(user_id=user.id),
+            )
+            assert c.controls.last_manual_control == detected
+            api.apply()
+            await c.async_refresh()
+            manual = c.controls.last_manual_control
+            assert manual > detected == c.controls.last_external_manual_control
             assert await hass.config_entries.async_reload(entry.entry_id)
             await hass.async_block_till_done()
-            assert hass.states.get(sensor).state == manual
-            assert hass.states.get(climate).attributes["last_manual_change"]
+            assert hass.states.get(sensor).state == manual.isoformat(timespec="seconds")
+            assert hass.states.get(external).state == detected.isoformat(timespec="seconds")
+            attrs = hass.states.get(climate).attributes
+            assert attrs["last_manual_control"] == manual
+            assert attrs["last_external_manual_control"] == detected
             assert await hass.config_entries.async_unload(entry.entry_id)
     finally:
         await hass.async_stop(force=True)

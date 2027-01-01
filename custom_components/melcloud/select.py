@@ -98,6 +98,6 @@ class AtwZoneOperationModeSelect(AtwZoneEntity, SelectEntity):
             mode = COOLING_OPTION_TO_MODE[option]
         else:
             mode = HEATING_OPTION_TO_MODE[option]
-        await self.coordinator.async_set(
+        await self._async_set(
             {f"zone_{self._zone_index}_operation_mode": mode}
         )

@@ -35,7 +35,9 @@
   details or screenshots of real installations.
 - Check that batched writes run once and that only an independent GET can
   confirm a pending change. Startup, environmental readings and local command
-  echoes must not count as manual changes. Test both vane directions, fan
+  echoes must not count as manual changes. After an independent GET confirms
+  a direct user adjustment, advance only the general timestamp. External
+  adjustments advance both timestamps. Test both vane directions, fan
   speed, modes, target temperature, power, zones and domestic hot water.
 - `controls.py` relies on python-melcloud 0.1.3 internals, including `_state`,
   `_client`, zone mode conversion and write flags. Verify these contracts
@@ -54,20 +56,24 @@
 
 ## Last verified upstream review
 
-2026-12-30 00:23 UTC. Original import at `7c28e8e8dce6bf98d904d6629af4703df8d3170b`.
+2027-01-01 03:22 UTC. Original import at `7c28e8e8dce6bf98d904d6629af4703df8d3170b`.
 All 17 integration files in that import match the stable release. Neither
-path has changed since the December 29 review.
+path has changed since the December 30 review.
 
 | Branch or tag | Core SHA | Last integration change | Last test change |
 | --- | --- | --- | --- |
 | 2026.12.4 | cd52891c1d391d0dcb625381e3a9462a06baab25 | 879a049771dbcb9e2e176f76bb6166fb408bc430 | 5bcfc58d8d8184f93517c233ad8f6a6ee8b6dec1 |
-| dev | 06127882f3b4d5c5766dd93b9754cf285b81d629 | 8e821db7d6f21715cc8a21a4bc9344d8ad4ba64d | 862a1b760eadbb2693b34d615385d23a9e1ad0a5 |
+| dev | fe30943eef2f60a25f96ce0b0091c80cd3638b24 | 8e821db7d6f21715cc8a21a4bc9344d8ad4ba64d | 862a1b760eadbb2693b34d615385d23a9e1ad0a5 |
 
 The only component change on `dev` since the stable release is Core PR #195969
 in `climate.py`. We adopted `ClimateServiceArgument` and verified it on 2026.12.4.
 PR #197161 changes Core snapshot tests. PR #193947 proposes reducing the
 configuration cache from 30 to 5 minutes and awaits upstream review. Keep
 the 30-minute cache and the standard 15-minute polling interval for now.
-PR #199382 affects MELCloud Home and is out of scope. Tests used
-python-melcloud 0.1.3 and simulated devices. Testing with real hardware
-and a live account is still pending.
+PR #199382 affects MELCloud Home and is out of scope.
+
+The latest published python-melcloud is still 0.1.3. Upstream PRs #12
+(zone flow temperatures) and #20 (write failures) remain open. Keep the
+existing transport and independent readback. No upstream changes imported.
+Check both timestamps on real hardware and a live account after simulated
+testing of direct user actions, automated calls and external changes.

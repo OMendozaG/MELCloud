@@ -133,8 +133,11 @@
       "tank_temperature": {
         "name": "Tank temperature"
       },
-      "last_manual_change": {
-        "name": "Manually operated"
+      "last_manual_control": {
+        "name": "Last manual control"
+      },
+      "last_external_manual_control": {
+        "name": "Last external manual control"
       }
     }
   },

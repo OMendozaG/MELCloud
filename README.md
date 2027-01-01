@@ -1,6 +1,6 @@
 # home-asistant-MELCloud
 
-[Download beta 1](https://github.com/OMendozaG/home-asistant-MELCloud/releases/download/v1.0.0b1/melcloud.zip) · [Releases](https://github.com/OMendozaG/home-asistant-MELCloud/releases) · [Report an issue](https://github.com/OMendozaG/home-asistant-MELCloud/issues)
+[Download beta 2](https://github.com/OMendozaG/home-asistant-MELCloud/releases/download/v1.0.0b2/melcloud.zip) · [Releases](https://github.com/OMendozaG/home-asistant-MELCloud/releases) · [Report an issue](https://github.com/OMendozaG/home-asistant-MELCloud/issues)
 
 MELCloud Live extends the [official Home Assistant integration](https://www.home-assistant.io/integrations/melcloud/)
 for Mitsubishi Electric's classic MELCloud service at `app.melcloud.com`.
@@ -8,8 +8,8 @@ It supports the same air-to-air and air-to-water units as the official
 integration. **MELCloud Home** is a separate service with its own integration.
 
 The dashboard card shows changes immediately and turns amber while waiting
-for MELCloud to confirm them. A timestamp sensor tracks changes detected
-outside Home Assistant.
+for MELCloud to confirm them. Two timestamps distinguish direct user actions
+from changes detected outside Home Assistant.
 
 | Pending command | Confirmed by MELCloud |
 | :---: | :---: |
@@ -30,7 +30,7 @@ may warn that it overrides the built-in integration. This is expected.
 1. In Marketplace, choose **Add from link** and enter
    `https://github.com/OMendozaG/home-asistant-MELCloud`. In HACS, open
    **Custom repositories** and select **Integration** as the type.
-2. Open the listing and choose **Install another version → v1.0.0b1**.
+2. Open the listing and choose **Install another version → v1.0.0b2**.
    Enable pre-releases if necessary. If only `main` is available, install
    that branch for the latest changes or download the ZIP for the exact beta.
 3. Restart Home Assistant and reload your browser. If you have no existing
@@ -82,26 +82,37 @@ Home Assistant's built-in card can also show provisional values. It uses
 its own colors. The colors shown above require **MELCloud Live**. The
 integration uses Home Assistant's shared HTTP session.
 
-## Manually operated sensor
+## Manual control timestamps
 
-Each physical unit has one timestamp sensor. The first valid reading sets
-a baseline. Subsequent readings update the timestamp when the integration
-detects an external change to the target temperature, mode, power, fan speed
-or vanes. On air-to-water units it also checks zones, flow temperature and
-domestic hot water. It ignores measured temperatures and automatic operating
-cycles.
+Each physical unit has two sensors. The card displays both timestamps.
+The climate, water heater, number and select entities share these attributes.
 
-The timestamp records **when Home Assistant detected the change**. Core
-normally polls every 15 minutes. A schedule in another app can look like
-a manual adjustment. A change can go undetected if someone reverses it
-between readings or if it matches a local command.
+| Sensor and ID suffix | When the timestamp advances |
+| --- | --- |
+| **Last manual control** (`last_manual_control`) | A user changes a setting directly in Home Assistant or the integration detects an external change. |
+| **Last external manual control** (`last_external_manual_control`) | A setting changes outside this integration, for example on the wall controller or in the manufacturer's app. |
 
-The timestamp survives restarts. The first reading after a restart sets a
-new baseline. Until the first external change, the timestamp is unknown.
+Both sensors use English ID suffixes in every language. Only their labels
+are translated. A Home Assistant call counts as manual when it has a user
+ID and no parent context. Automations and calls without a user leave both
+timestamps unchanged. Only a confirmed difference counts. The first reading
+sets a baseline and each timestamp stays unknown until its first change.
+Both timestamps survive reloads and restarts.
 
 ```jinja
-{{ state_attr('climate.living_room', 'last_manual_change') }}
+{{ state_attr('climate.living_room', 'last_manual_control') }}
+{{ state_attr('climate.living_room', 'last_external_manual_control') }}
 ```
+
+The integration compares independent readings of power, mode, target
+temperature, fan speed and vanes. On air-to-water units it also checks
+zones, flow temperature targets and domestic hot water. It ignores measured
+temperatures and automatic operating cycles.
+
+The time records when Home Assistant detected the change. Core normally
+polls every 15 minutes. A schedule in another app can look like a manual
+adjustment. Changes reversed between polls or matching a local command
+can go undetected.
 
 Before acting on a change in an automation, check that the entity is
 available, `command_pending` is false and `command_error` is empty.
@@ -114,10 +125,11 @@ confirm the change.
 1. On one unit, choose a target temperature within its supported range.
    Make two quick adjustments and test both vane directions if available.
 2. When the card shows confirmation, compare the setting with the app and
-   the physical unit.
-3. Change the target temperature with the remote control. Wait for the next
-   poll and check that the timestamp advances only once. Reload the
-   integration and check that the timestamp stays the same.
+   the physical unit. Only **Last manual control** should advance. Run an
+   automation and check that neither timestamp changes.
+3. Change the target temperature with the remote control. After the next
+   poll, both timestamps should advance once. Reload the integration and
+   check that both timestamps stay the same.
 
 Keep credentials, serial numbers and unredacted logs private.
 

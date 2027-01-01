@@ -60,7 +60,8 @@ async function testCard(browser, language) {
       swing_mode: "swing",
       swing_horizontal_modes: ["auto", "swing", "1_left"],
       swing_horizontal_mode: "auto",
-      last_manual_change: "2026-07-14T10:05:00Z",
+      last_manual_control: "2026-07-14T10:05:00Z",
+      last_external_manual_control: "2026-07-13T16:30:00Z",
     };
     window.send = (update = {}, state = "cool") => {
       Object.assign(attrs, update);
@@ -91,6 +92,14 @@ async function testCard(browser, language) {
         .screenshot({ path: "dist/" + name + ".png" });
   };
   assert.equal(await text(".state"), spanish ? "Frío" : "Cool");
+  assert.deepEqual(await page.locator("footer span").allTextContents(), [
+    spanish ? "Último control manual" : "Last manual control",
+    spanish ? "Último control manual externo" : "Last external manual control",
+  ]);
+  assert.deepEqual(
+    await page.locator("footer time").evaluateAll((times) => times.map((t) => t.title)),
+    ["2026-07-14T10:05:00Z", "2026-07-13T16:30:00Z"],
+  );
   const blue = await tone();
   await screen("confirmed");
   await page.getByLabel(spanish ? "Subir" : "Increase").click();
@@ -128,6 +137,11 @@ async function testCard(browser, language) {
   });
   assert.equal(await text(".state"), spanish ? "Apagado" : "Off");
   await page.setViewportSize({ width: 320, height: 560 });
+  await page.evaluate(() => send({ last_external_manual_control: null }));
+  assert.equal(
+    await page.locator("footer time").last().textContent(),
+    spanish ? "Sin cambios detectados" : "No changes detected",
+  );
   assert.equal(
     await page
       .locator("ha-card")
